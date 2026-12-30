@@ -1,0 +1,85 @@
+name: Gerar APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Criar app
+        run: |
+          mkdir www && cp index.html www/
+          npm init -y
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init "Encontrar Dispositivo" com.nrsystems.rastreador2 --web-dir www
+          npx cap add android
+          npx cap sync android
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/></manifest>#' android/app/src/main/AndroidManifest.xml
+      - name: Criar ícone
+        run: |
+          pip install pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw
+          S=1024;k=S/512
+          im=Image.new("RGBA",(S,S),(0,0,0,255));d=ImageDraw.Draw(im)
+          for y in range(S):
+              t=y/S
+              d.line([(0,y),(S,y)],fill=(int(61-51*t),int(255-135*t),int(127-67*t),255))
+          def rr(x1,y1,x2,y2,r,c):
+              d.rounded_rectangle([x1*k,y1*k,x2*k,y2*k],radius=r*k,fill=c)
+          def ov(cx,cy,rx,ry,c):
+              d.ellipse([(cx-rx)*k,(cy-ry)*k,(cx+rx)*k,(cy+ry)*k],fill=c)
+          B=(0,0,0,255);G=(61,255,127,255)
+          rr(156,70,356,442,44,B)
+          cx=256;cyb=186
+          d.ellipse([(cx-58)*k,(cyb-58)*k,(cx+58)*k,(cyb+58)*k],outline=G,width=int(24*k))
+          d.rounded_rectangle([(cx-15)*k,(cyb+34)*k,(cx+15)*k,(cyb+226)*k],radius=int(8*k),fill=G)
+          d.rectangle([(cx+15)*k,(cyb+168)*k,(cx+66)*k,(cyb+196)*k],fill=G)
+          d.rectangle([(cx+15)*k,(cyb+200)*k,(cx+54)*k,(cyb+226)*k],fill=G)
+          def mask(circle):
+              m=Image.new("L",(S,S),0);md=ImageDraw.Draw(m)
+              if circle: md.ellipse([0,0,S-1,S-1],fill=255)
+              else: md.rounded_rectangle([0,0,S-1,S-1],radius=int(S*0.22),fill=255)
+              x=im.copy();x.putalpha(m);return x
+          r="android/app/src/main/res/"
+          import shutil,os
+          shutil.rmtree(r+"mipmap-anydpi-v26",ignore_errors=True)
+          for n,s in {"mdpi":48,"hdpi":72,"xhdpi":96,"xxhdpi":144,"xxxhdpi":192}.items():
+              p=r+"mipmap-"+n+"/"
+              os.makedirs(p,exist_ok=True)
+              mask(False).resize((s,s)).save(p+"ic_launcher.png")
+              mask(True).resize((s,s)).save(p+"ic_launcher_round.png")
+          PY
+      - name: Gerar APK
+        run: |
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/init.gradle <<'EOF'
+          allprojects {
+            buildscript { repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } } }
+            repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } }
+          }
+          EOF
+          cd android
+          chmod +x gradlew
+          ok=0
+          for i in 1 2 3 4; do
+            if ./gradlew assembleDebug --no-daemon; then ok=1; break; fi
+            sleep 60
+          done
+          [ $ok = 1 ]
+      - name: Publicar APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk Encontrar-Dispositivo.apk
+          gh release create "apk-${{ github.run_number }}" Encontrar-Dispositivo.apk --title "APK ${{ github.run_number }}" --notes "App pronto para instalar"
