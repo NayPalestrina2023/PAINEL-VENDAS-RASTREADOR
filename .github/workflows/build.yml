@@ -18,13 +18,12 @@ jobs:
           java-version: 17
       - name: Criar app
         run: |
-          mkdir www && cp index.html www/
+          mkdir www && cp painel_admin_chaves.html www/index.html
           npm init -y
           npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          npx cap init "Encontrar Dispositivo" com.nrsystems.rastreador2 --web-dir www
+          npx cap init "Painel de Vendas" com.nrsystems.painelvendas --web-dir www
           npx cap add android
           npx cap sync android
-          sed -i 's#</manifest>#<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/></manifest>#' android/app/src/main/AndroidManifest.xml
       - name: Criar ícone
         run: |
           pip install pillow
@@ -37,8 +36,6 @@ jobs:
               d.line([(0,y),(S,y)],fill=(int(61-51*t),int(255-135*t),int(127-67*t),255))
           def rr(x1,y1,x2,y2,r,c):
               d.rounded_rectangle([x1*k,y1*k,x2*k,y2*k],radius=r*k,fill=c)
-          def ov(cx,cy,rx,ry,c):
-              d.ellipse([(cx-rx)*k,(cy-ry)*k,(cx+rx)*k,(cy+ry)*k],fill=c)
           B=(0,0,0,255);G=(61,255,127,255)
           rr(156,70,356,442,44,B)
           cx=256;cyb=186
@@ -81,5 +78,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk Encontrar-Dispositivo.apk
-          gh release create "apk-${{ github.run_number }}" Encontrar-Dispositivo.apk --title "APK ${{ github.run_number }}" --notes "App pronto para instalar"
+          cp android/app/build/outputs/apk/debug/app-debug.apk Painel-de-Vendas.apk
+          gh release create "apk-${{ github.run_number }}" Painel-de-Vendas.apk --title "APK ${{ github.run_number }}" --notes "App pronto para instalar"
